@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ntl_store/Controller/Auth_Controller.dart';
 import 'package:ntl_store/Controller/cart_Controller.dart';
 import 'package:ntl_store/Controller/product_Controller.dart';
 import 'package:ntl_store/Screens/cart.dart';
 import 'package:ntl_store/Screens/product.dart'; // ProductCard (change path if your class is elsewhere)
-import 'package:ntl_store/Screens/product_details.dart'; // ProductDetailPage
+import 'package:ntl_store/Screens/product_details.dart';
+import 'package:ntl_store/Screens/profil_order.dart' hide OrdersPage;
+import 'package:ntl_store/Screens/profle.dart'; // ProductDetailPage
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -56,16 +59,105 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
+      // appBar: AppBar(
+      //   backgroundColor: const Color(0xFF172554),
+      //   foregroundColor: Colors.white,
+      //   elevation: 0,
+      //   centerTitle: true,
+      //   leading: IconButton(
+      //     onPressed: () {
+      //       Get.defaultDialog(
+      //         title: 'Logout',
+      //         middleText: 'Are you sure you want to logout?',
+      //         textCancel: 'Cancel',
+      //         textConfirm: 'Logout',
+      //         confirmTextColor: Colors.white,
+      //         buttonColor: const Color(0xFF172554),
+      //         onConfirm: () async {
+      //           Get.back(); // close dialog
+      //           await Get.find<AuthController>().logout();
+      //         },
+      //       );
+      //     },
+      //     icon: const Icon(Icons.logout, size: 27),
+      //     tooltip: 'Logout',
+      //   ),
+      //   title: const Text(
+      //     'NTL Store',
+      //     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
+      //   ),
+      //   actions: [
+      //     // CART ICON WITH BADGE
+      //     Obx(() {
+      //       return Stack(
+      //         clipBehavior: Clip.none,
+      //         children: [
+      //           IconButton(
+      //             onPressed: () => Get.to(() => CartPage()),
+      //             icon: const Icon(Icons.shopping_cart_outlined, size: 27),
+      //           ),
+      //           if (cartController.totalItems > 0)
+      //             Positioned(
+      //               right: 3,
+      //               top: 3,
+      //               child: Container(
+      //                 padding: const EdgeInsets.all(4),
+      //                 decoration: const BoxDecoration(
+      //                   color: Colors.red,
+      //                   shape: BoxShape.circle,
+      //                 ),
+      //                 child: Text(
+      //                   '${cartController.totalItems}',
+      //                   style: const TextStyle(
+      //                     fontSize: 10,
+      //                     color: Colors.white,
+      //                     fontWeight: FontWeight.bold,
+      //                   ),
+      //                 ),
+      //               ),
+      //             ),
+      //         ],
+      //       );
+      //     }),
+      //     const SizedBox(width: 8),
+      //   ],
+      // ),
+
       appBar: AppBar(
         backgroundColor: const Color(0xFF172554),
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
+
+        // LOGOUT BUTTON (LEFT)
+        leading: IconButton(
+          onPressed: () {
+            Get.defaultDialog(
+              title: 'Logout',
+              middleText: 'Are you sure you want to logout?',
+              textCancel: 'Cancel',
+              textConfirm: 'Logout',
+              confirmTextColor: Colors.white,
+              buttonColor: const Color(0xFF172554),
+              onConfirm: () async {
+                Get.back();
+                await Get.find<AuthController>().logout();
+              },
+            );
+          },
+          icon: const Icon(Icons.logout, size: 27),
+          tooltip: 'Logout',
+        ),
+
+        // APP TITLE
         title: const Text(
           'NTL Store',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
         ),
+
         actions: [
+          // PROFILE / MY ORDERS BUTTON
+
           // CART ICON WITH BADGE
           Obx(() {
             return Stack(
@@ -74,7 +166,9 @@ class _HomePageState extends State<HomePage> {
                 IconButton(
                   onPressed: () => Get.to(() => CartPage()),
                   icon: const Icon(Icons.shopping_cart_outlined, size: 27),
+                  tooltip: 'Cart',
                 ),
+
                 if (cartController.totalItems > 0)
                   Positioned(
                     right: 3,
@@ -98,6 +192,13 @@ class _HomePageState extends State<HomePage> {
               ],
             );
           }),
+          IconButton(
+            onPressed: () {
+              Get.to(() => OrdersPage());
+            },
+            icon: const Icon(Icons.person_outline, size: 27),
+            tooltip: 'My Orders',
+          ),
           const SizedBox(width: 8),
         ],
       ),

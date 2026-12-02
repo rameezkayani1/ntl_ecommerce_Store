@@ -6,23 +6,103 @@ import 'package:ntl_store/Model/category_model.dart';
 import 'package:ntl_store/Model/product_list.dart';
 import 'package:ntl_store/Screens/Home_screen.dart'; // must contain ProductListResponse
 
-// ==========================================
-// API CLIENT (shared Dio instance)
-// ==========================================
+import 'package:dio/dio.dart';
+import 'package:get/get.dart';
+import 'package:ntl_store/Model/Auth_Model.dart';
+import 'package:ntl_store/Services/token_storage.dart';
+
+// keep your other model imports here (Product_detail, cart_Item, etc.)
 
 class ApiClient {
   ApiClient._();
 
-  static final Dio dio = Dio(
+  static const String _baseUrl = 'https://dummyjson.com';
+
+  static final Dio dio = _createDio();
+
+  // Separate Dio for refresh, so it doesn't trigger the interceptor again
+  static final Dio _refreshDio = Dio(
     BaseOptions(
-      baseUrl: 'https://dummyjson.com',
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
+      baseUrl: _baseUrl,
       headers: {'Content-Type': 'application/json'},
     ),
   );
 
-  /// Pulls a readable message out of a DioException.
+  static bool _isAuthRoute(String path) =>
+      path.contains('/auth/login') || path.contains('/auth/refresh');
+
+  static Dio _createDio() {
+    final d = Dio(
+      BaseOptions(
+        baseUrl: _baseUrl,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
+        headers: {'Content-Type': 'application/json'},
+      ),
+    );
+
+    d.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          if (!_isAuthRoute(options.path)) {
+            final token = await TokenStorage.getAccessToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+          }
+          handler.next(options);
+        },
+        onError: (error, handler) async {
+          final req = error.requestOptions;
+          final is401 = error.response?.statusCode == 401;
+          final alreadyRetried = req.extra['retried'] == true;
+
+          if (is401 && !_isAuthRoute(req.path) && !alreadyRetried) {
+            final refreshed = await _refreshTokens();
+
+            if (refreshed) {
+              final newToken = await TokenStorage.getAccessToken();
+              req.headers['Authorization'] = 'Bearer $newToken';
+              req.extra['retried'] = true;
+              try {
+                final retry = await d.fetch(req);
+                return handler.resolve(retry);
+              } on DioException catch (e) {
+                return handler.next(e);
+              }
+            } else {
+              Get.offAllNamed('/login');
+            }
+          }
+          handler.next(error);
+        },
+      ),
+    );
+
+    return d;
+  }
+
+  static Future<bool> _refreshTokens() async {
+    try {
+      final refreshToken = await TokenStorage.getRefreshToken();
+      if (refreshToken == null) return false;
+
+      final res = await _refreshDio.post(
+        '/auth/refresh',
+        data: {'refreshToken': refreshToken, 'expiresInMins': 30},
+      );
+
+      await TokenStorage.saveTokens(
+        accessToken: res.data['accessToken'],
+        refreshToken: res.data['refreshToken'],
+      );
+      return true;
+    } catch (_) {
+      await TokenStorage.clearTokens();
+      return false;
+    }
+  }
+
   static String errorMessage(
     DioException e, {
     String fallback = 'Something went wrong',
@@ -35,10 +115,6 @@ class ApiClient {
   }
 }
 
-// ==========================================
-// AUTH SERVICE
-// ==========================================
-
 class AuthService {
   Future<AuthModel> login({
     required String username,
@@ -49,7 +125,6 @@ class AuthService {
         '/auth/login',
         data: {'username': username, 'password': password, 'expiresInMins': 30},
       );
-
       return AuthModel.fromJson(response.data);
     } on DioException catch (e) {
       throw Exception(
@@ -57,7 +132,70 @@ class AuthService {
       );
     }
   }
+
+  Future<AuthModel> getMe() async {
+    try {
+      final response = await ApiClient.dio.get('/auth/me');
+      return AuthModel.fromJson(response.data);
+    } on DioException catch (e) {
+      throw Exception(
+        ApiClient.errorMessage(e, fallback: 'Failed to load user.'),
+      );
+    }
+  }
 }
+// // ==========================================
+// // API CLIENT (shared Dio instance)
+// // ==========================================
+
+// class ApiClient {
+//   ApiClient._();
+
+//   static final Dio dio = Dio(
+//     BaseOptions(
+//       baseUrl: 'https://dummyjson.com',
+//       connectTimeout: const Duration(seconds: 15),
+//       receiveTimeout: const Duration(seconds: 15),
+//       headers: {'Content-Type': 'application/json'},
+//     ),
+//   );
+
+//   /// Pulls a readable message out of a DioException.
+//   static String errorMessage(
+//     DioException e, {
+//     String fallback = 'Something went wrong',
+//   }) {
+//     final data = e.response?.data;
+//     if (data is Map && data['message'] != null) {
+//       return data['message'].toString();
+//     }
+//     return e.message ?? fallback;
+//   }
+// }
+
+// // ==========================================
+// // AUTH SERVICE
+// // ==========================================
+
+// class AuthService {
+//   Future<AuthModel> login({
+//     required String username,
+//     required String password,
+//   }) async {
+//     try {
+//       final response = await ApiClient.dio.post(
+//         '/auth/login',
+//         data: {'username': username, 'password': password, 'expiresInMins': 30},
+//       );
+
+//       return AuthModel.fromJson(response.data);
+//     } on DioException catch (e) {
+//       throw Exception(
+//         ApiClient.errorMessage(e, fallback: 'Login failed. Please try again.'),
+//       );
+//     }
+//   }
+// }
 
 // ==========================================
 // PRODUCT SERVICE

@@ -76,8 +76,8 @@ class CartController extends GetxController {
       Get.back();
 
       Get.snackbar(
-        'Order Submitted',
-        'Demo cart created successfully!',
+        'Order Submitted Successfully! ',
+        'Your order has been placed successfully.!',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.green,
         colorText: Colors.white,

@@ -205,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
 
                   const Center(
                     child: Text(
-                      'DummyJSON API Authentication',
+                      'NTL Store',
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                     ),
                   ),

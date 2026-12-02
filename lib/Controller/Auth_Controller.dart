@@ -3,7 +3,6 @@ import 'package:ntl_store/Model/Auth_Model.dart';
 import 'package:ntl_store/Screens/Home_screen.dart';
 import 'package:ntl_store/Services/Auth_services.dart';
 import 'package:ntl_store/Services/token_storage.dart';
-import 'package:ntl_store/main.dart';
 
 class AuthController extends GetxController {
   final AuthService authService = AuthService();
@@ -11,82 +10,59 @@ class AuthController extends GetxController {
   final RxBool isLoading = false.obs;
   final Rxn<AuthModel> user = Rxn<AuthModel>();
 
-  // Future<void> login({
-  //   required String username,
-  //   required String password,
-  // }) async {
-  //   if (username.trim().isEmpty || password.isEmpty) {
-  //     Get.snackbar('Required', 'Please enter username and password');
-  //     return;
-  //   }
-
-  //   try {
-  //     isLoading.value = true;
-
-  //     final result = await _authService.login(
-  //       username: username.trim(),
-  //       password: password,
-  //     );
-
-  //     await TokenStorage.saveTokens(
-  //       accessToken: result.accessToken,
-  //       refreshToken: result.refreshToken,
-  //     );
-
-  //     user.value = result;
-
-  //     Get.snackbar('Success', 'Welcome ${result.firstName}!');
-
-  //     // Navigate to your home page here.
-  //     Get.offAllNamed('/home');
-  //   } catch (e) {
-  //     Get.snackbar(
-  //       'Login Failed',
-  //       e.toString().replaceFirst('Exception: ', ''),
-  //     );
-  //   } finally {
-  //     isLoading.value = false;
-  //   }
-  // }
   Future<void> login({
     required String username,
     required String password,
   }) async {
+    if (username.trim().isEmpty || password.isEmpty) {
+      Get.snackbar('Required', 'Please enter username and password');
+      return;
+    }
+
     try {
       isLoading.value = true;
 
       final response = await authService.login(
-        username: username,
+        username: username.trim(),
         password: password,
       );
 
-      print('LOGIN SUCCESS');
-      print('Username: ${response.username}');
-      print('Email: ${response.email}');
-      print('First Name: ${response.firstName}');
-      print('Last Name: ${response.lastName}');
-      print('User ID: ${response.id}');
+      await TokenStorage.saveTokens(
+        accessToken: response.accessToken ?? '',
+        refreshToken: response.refreshToken ?? '',
+      );
+
+      user.value = response;
 
       Get.snackbar(
         'Success',
-        'Login successful!',
+        'Welcome ${response.firstName}!',
         snackPosition: SnackPosition.BOTTOM,
       );
 
-      // Navigate to HomePage
       Get.offAll(() => const HomePage());
-    } catch (e, stackTrace) {
-      print('LOGIN FAILED!');
-      print('Reason: $e');
-      print('Stack Trace: $stackTrace');
-
+    } catch (e) {
       Get.snackbar(
         'Login Failed',
-        e.toString(),
+        e.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> checkAuth() async {
+    final token = await TokenStorage.getAccessToken();
+    if (token == null || token.isEmpty) {
+      Get.offAllNamed('/login');
+      return;
+    }
+    try {
+      user.value = await authService.getMe();
+      Get.offAll(() => const HomePage());
+    } catch (_) {
+      await logout();
     }
   }
 
